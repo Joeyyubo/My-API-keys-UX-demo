@@ -35,8 +35,6 @@ import MCPServerConfigPage from './components/MCPServerConfigPage';
 import MCPServerDiscoveryPage from './components/MCPServerDiscoveryPage';
 import MCPServerTestConnectionPage from './components/MCPServerTestConnectionPage';
 import MCPServerLogsPage from './components/MCPServerLogsPage';
-import APIKeyApprovalsPage from './components/APIKeyApprovalsPage';
-import APIKeyTestTabPage from './components/APIKeyTestTabPage';
 import PortalPage from './components/PortalPage';
 import APIDetailsPage from './components/APIDetailsPage';
 import APICredentialsPage from './components/APICredentialsPage';
@@ -204,7 +202,7 @@ const App = () => {
     setDeleteKeySuccessToast({ api: apiName, keyName });
   };
 
-  /** Jump to API catalog details for the same API name shown in My API keys / approvals. */
+  /** Jump to API catalog details for the same API name shown in My API keys. */
   const navigateToApiCatalogDetail = (apiName) => {
     setSelectedApiKey(null);
     setRevealModalRowId(null);
@@ -226,9 +224,9 @@ const App = () => {
     }
   };
 
-  // Auto-expand RHCL API catalog when any of its child items are active
+  // Auto-expand API catalog when any of its child items are active
   useEffect(() => {
-    if (['internal-portals', 'api-access', 'api-key-approvals', 'api-key-test-tab'].includes(activeItem)) {
+    if (['internal-portals', 'api-access'].includes(activeItem)) {
       setIsInternalPortalExpanded(true);
     }
   }, [activeItem]);
@@ -383,10 +381,10 @@ const App = () => {
     <Nav onSelect={onNavSelect} aria-label="Navigation">
       <NavList>
         <NavExpandable
-          title="RHCL API catalog"
+          title="API catalog"
           isExpanded={isInternalPortalExpanded}
           onExpand={() => setIsInternalPortalExpanded(!isInternalPortalExpanded)}
-          isActive={['internal-portals', 'api-access', 'api-key-approvals', 'api-key-test-tab'].includes(activeItem)}
+          isActive={['internal-portals', 'api-access'].includes(activeItem)}
         >
           <NavItem
             itemId="internal-portals"
@@ -397,7 +395,7 @@ const App = () => {
               setSelectedApiDetails(null);
             }}
           >
-            API catalog
+            APIs
           </NavItem>
           <NavItem
             itemId="api-access"
@@ -408,20 +406,6 @@ const App = () => {
             }}
           >
             My API keys
-          </NavItem>
-          <NavItem
-            itemId="api-key-approvals"
-            isActive={activeItem === 'api-key-approvals'}
-            onClick={() => setActiveItem('api-key-approvals')}
-          >
-            API key approval
-          </NavItem>
-          <NavItem
-            itemId="api-key-test-tab"
-            isActive={activeItem === 'api-key-test-tab'}
-            onClick={() => setActiveItem('api-key-test-tab')}
-          >
-            Test tab
           </NavItem>
         </NavExpandable>
       </NavList>
@@ -493,7 +477,7 @@ const App = () => {
             <APIDetailsPage
               apiName={selectedApiDetails}
               onBack={() => setSelectedApiDetails(null)}
-              breadcrumbParent="API catalog"
+              breadcrumbParent="APIs"
               onRequestApiKey={openRequestApiKeyModal}
               apiKeysRows={credentialsList.filter((c) => c.api === selectedApiDetails)}
               onOpenDelete={(row) => setDeleteCredentialId(row.id)}
@@ -526,10 +510,6 @@ const App = () => {
             onNavigateToApiCatalog={navigateToApiCatalogDetail}
           />
         );
-      case 'api-key-approvals':
-        return <APIKeyApprovalsPage onNavigateToApiCatalog={navigateToApiCatalogDetail} />;
-      case 'api-key-test-tab':
-        return <APIKeyTestTabPage />;
       default:
         return <PortalPage onApiNameClick={setSelectedApiDetails} />;
     }

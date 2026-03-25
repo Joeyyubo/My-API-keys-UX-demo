@@ -215,7 +215,7 @@ const dtStyle = {
 const APIDetailsPage = ({
   apiName,
   onBack,
-  breadcrumbParent = 'API catalog',
+  breadcrumbParent = 'APIs',
   onRequestApiKey,
   /** When set (e.g. from App credentialsList), catalog API keys tab uses live data and delete works. */
   apiKeysRows: apiKeysRowsProp,

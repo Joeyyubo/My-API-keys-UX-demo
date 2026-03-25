@@ -17,8 +17,7 @@ import {
   MenuToggle,
   Icon,
   Divider,
-  SearchInput,
-  Label
+  SearchInput
 } from '@patternfly/react-core';
 import {
   Table,
@@ -30,55 +29,11 @@ import {
   SortByDirection
 } from '@patternfly/react-table';
 import { FilterIcon, EllipsisVIcon } from '@patternfly/react-icons';
-import { TruncatedTableText } from './ApiKeyNameText';
 import { getCatalogTableRows } from '../data/apiCatalogModel';
 
 const CATALOG_STATUS_OPTIONS = ['Published', 'Active', 'Draft', 'Retired', 'Deprecated'];
 
 const CATALOG_ROWS = getCatalogTableRows();
-
-function renderProductStatus(status) {
-  switch (status) {
-    case 'Published':
-    case 'Active':
-      return (
-        <Label color="green" variant="filled" isCompact>
-          {status}
-        </Label>
-      );
-    case 'Draft':
-      return (
-        <Label color="blue" variant="filled" isCompact>
-          {status}
-        </Label>
-      );
-    case 'Retired':
-      return (
-        <Label color="grey" variant="outline" isCompact>
-          {status}
-        </Label>
-      );
-    case 'Deprecated':
-      return (
-        <Label color="orange" variant="outline" isCompact>
-          {status}
-        </Label>
-      );
-    default:
-      return (
-        <Label variant="outline" isCompact>
-          {status}
-        </Label>
-      );
-  }
-}
-
-function tagLabelColor(tag) {
-  if (tag === 'Business') return 'blue';
-  if (tag === 'People') return 'purple';
-  if (tag === 'Airport') return 'cyan';
-  return 'grey';
-}
 
 const PortalPage = ({ onApiNameClick, onBack }) => {
   const [statusFilterOpen, setStatusFilterOpen] = useState(false);
@@ -108,9 +63,7 @@ const PortalPage = ({ onApiNameClick, onBack }) => {
       const matchesSearch =
         !q ||
         row.name.toLowerCase().includes(q) ||
-        row.owner.toLowerCase().includes(q) ||
-        row.tag.toLowerCase().includes(q) ||
-        row.lifecycle.toLowerCase().includes(q);
+        row.description.toLowerCase().includes(q);
       const matchesStatus = statusFilters.length === 0 || statusFilters.includes(row.status);
       return matchesSearch && matchesStatus;
     });
@@ -127,25 +80,7 @@ const PortalPage = ({ onApiNameClick, onBack }) => {
           cmp = a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
           break;
         case 1:
-          cmp = a.version.localeCompare(b.version, undefined, { sensitivity: 'base', numeric: true });
-          break;
-        case 2:
-          cmp = a.owner.localeCompare(b.owner, undefined, { sensitivity: 'base' });
-          break;
-        case 3:
-          cmp = a.lifecycle.localeCompare(b.lifecycle, undefined, { sensitivity: 'base' });
-          break;
-        case 4:
-          cmp = a.status.localeCompare(b.status, undefined, { sensitivity: 'base' });
-          break;
-        case 5:
           cmp = a.description.localeCompare(b.description, undefined, { sensitivity: 'base' });
-          break;
-        case 6:
-          cmp = a.tag.localeCompare(b.tag, undefined, { sensitivity: 'base' });
-          break;
-        case 7:
-          cmp = a.created.localeCompare(b.created, undefined, { numeric: true });
           break;
         default:
           return 0;
@@ -205,15 +140,15 @@ const PortalPage = ({ onApiNameClick, onBack }) => {
                 textDecoration: 'underline'
               }}
             >
-              API catalog
+              APIs
             </BreadcrumbItem>
-            <BreadcrumbItem isActive>API catalog</BreadcrumbItem>
+            <BreadcrumbItem isActive>APIs</BreadcrumbItem>
           </Breadcrumb>
         )}
         <Flex justifyContent={{ default: 'justifyContentSpaceBetween' }} alignItems={{ default: 'alignItemsFlexStart' }}>
           <FlexItem>
             <Title headingLevel="h1" size="2xl">
-              API catalog
+              APIs
             </Title>
             <p
               style={{
@@ -275,7 +210,7 @@ const PortalPage = ({ onApiNameClick, onBack }) => {
               </ToolbarItem>
               <ToolbarItem>
                 <SearchInput
-                  placeholder="Find by name"
+                  placeholder="Find by name or description"
                   value={searchValue}
                   onChange={(_e, v) => setSearchValue(v)}
                   onClear={() => setSearchValue('')}
@@ -291,7 +226,7 @@ const PortalPage = ({ onApiNameClick, onBack }) => {
                 toggle={(toggleRef) => (
                   <MenuToggle
                     ref={toggleRef}
-                    aria-label="API catalog toolbar actions"
+                    aria-label="APIs toolbar actions"
                     variant="plain"
                     onClick={() => setToolbarActionsOpen((o) => !o)}
                     style={{ display: 'inline-flex', alignItems: 'center' }}
@@ -310,17 +245,11 @@ const PortalPage = ({ onApiNameClick, onBack }) => {
         </Toolbar>
 
         <div style={{ marginTop: 'var(--pf-t--global--spacer--md)' }}>
-          <Table aria-label="API catalog table" ouiaId="api-catalog-table">
+          <Table aria-label="APIs table" ouiaId="api-catalog-table">
             <Thead>
               <Tr>
                 <Th sort={{ columnIndex: 0, sortBy: sortState, onSort: handleSort }}>Name</Th>
-                <Th sort={{ columnIndex: 1, sortBy: sortState, onSort: handleSort }}>Version</Th>
-                <Th sort={{ columnIndex: 2, sortBy: sortState, onSort: handleSort }}>Owner</Th>
-                <Th sort={{ columnIndex: 3, sortBy: sortState, onSort: handleSort }}>Lifecycle</Th>
-                <Th sort={{ columnIndex: 4, sortBy: sortState, onSort: handleSort }}>Status</Th>
-                <Th sort={{ columnIndex: 5, sortBy: sortState, onSort: handleSort }}>Description</Th>
-                <Th sort={{ columnIndex: 6, sortBy: sortState, onSort: handleSort }}>Tag</Th>
-                <Th sort={{ columnIndex: 7, sortBy: sortState, onSort: handleSort }}>Created</Th>
+                <Th sort={{ columnIndex: 1, sortBy: sortState, onSort: handleSort }}>Description</Th>
               </Tr>
             </Thead>
             <Tbody>
@@ -331,22 +260,16 @@ const PortalPage = ({ onApiNameClick, onBack }) => {
                       {row.name}
                     </Button>
                   </Td>
-                  <Td dataLabel="Version">{row.version}</Td>
-                  <Td dataLabel="Owner">
-                    <TruncatedTableText text={row.owner} />
-                  </Td>
-                  <Td dataLabel="Lifecycle">{row.lifecycle}</Td>
-                  <Td dataLabel="Status">{renderProductStatus(row.status)}</Td>
                   <Td dataLabel="Description">
-                    <span style={{ color: 'var(--pf-t--global--text--color--regular)' }}>{row.description}</span>
-                  </Td>
-                  <Td dataLabel="Tag">
-                    <Label color={tagLabelColor(row.tag)} variant="outline" isCompact>
-                      {row.tag}
-                    </Label>
-                  </Td>
-                  <Td dataLabel="Created">
-                    <span style={{ color: 'var(--pf-t--global--text--color--subtle)' }}>{row.created}</span>
+                    <span
+                      style={{
+                        color: 'var(--pf-t--global--text--color--regular)',
+                        whiteSpace: 'normal',
+                        wordBreak: 'break-word'
+                      }}
+                    >
+                      {row.description}
+                    </span>
                   </Td>
                 </Tr>
               ))}
