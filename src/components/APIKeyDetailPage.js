@@ -25,15 +25,14 @@ import {
   CodeBlock,
   CodeBlockCode,
   Alert,
-  AlertVariant,
-  AlertActionLink
+  AlertVariant
 } from '@patternfly/react-core';
-import { Table, Thead, Tr, Th, Tbody, Td } from '@patternfly/react-table';
 import {
   CheckCircleIcon,
   PendingIcon,
   ExclamationCircleIcon,
-  CopyIcon
+  CopyIcon,
+  TimesIcon
 } from '@patternfly/react-icons';
 import { getTierTooltipText } from '../data/apiCredentialsModel';
 import { renderApiKeyField } from './apiKeyFieldDisplay';
@@ -65,33 +64,19 @@ req.Header.Set("Accept", "application/json")
 client := &http.Client{}
 resp, _ := client.Do(req)`;
 
-const HISTORY_ROWS_ACTIVE = [
-  { ts: '2026/3/12 2:05PM', update: 'Requested successfully.' },
-  { ts: '2026/3/12 1:05PM', update: 'Approved by API owner.' },
-  { ts: '2026/3/11 7:05AM', update: 'Update details: Lorem ipsum dolor sit amet, consectetur adipiscing elit.' }
-];
-
-const HISTORY_ROWS_PENDING = [
-  { ts: '2026/3/12 2:05PM', update: 'Requested successfully.' },
-  {
-    ts: '2026/3/12 2:07AM',
-    update:
-      'Update details: Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus orci mattis rutrum.'
-  }
-];
-
-const HISTORY_ROWS_REJECTED = [
-  { ts: '2026/3/12 2:05PM', update: 'Requested successfully.' },
-  { ts: '2026/3/12 2:07AM', update: 'Rejected.' }
-];
-
 const renderStatus = (status) => {
   const isActive = status === 'Active';
   const isPending = status === 'Pending';
   const iconStatus = isActive ? 'success' : isPending ? 'info' : 'danger';
   const StatusIcon = isActive ? CheckCircleIcon : isPending ? PendingIcon : ExclamationCircleIcon;
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 'var(--pf-t--global--spacer--sm)'
+      }}
+    >
       <Icon size="sm" status={iconStatus} style={{ flexShrink: 0 }}>
         <StatusIcon />
       </Icon>
@@ -100,7 +85,23 @@ const renderStatus = (status) => {
   );
 };
 
-const APIKeyDetailPage = ({ credential, onBack, revealedKeyIds, onOpenRevealModal, onOpenEdit, onOpenDelete }) => {
+const APIKeyDetailPage = ({
+  credential,
+  onBack,
+  revealedKeyIds,
+  onOpenRevealModal,
+  onOpenEdit,
+  onOpenDelete,
+  /** 'my-api-keys' | 'api-catalog' — catalog flow: API catalog > API product > key name */
+  breadcrumbSource = 'my-api-keys',
+  catalogApiName,
+  onNavigateToApiCatalog,
+  onNavigateToParentApi,
+  /** Rejected: open Request API key modal on current page */
+  onRequestNewApiKey,
+  requestSubmitSuccessAlert = false,
+  onDismissRequestSubmitSuccessAlert
+}) => {
   const [activeTab, setActiveTab] = useState('details');
   const [usageLang, setUsageLang] = useState('curl');
   const [copyTip, setCopyTip] = useState('Copy to clipboard');
@@ -119,8 +120,6 @@ const APIKeyDetailPage = ({ credential, onBack, revealedKeyIds, onOpenRevealModa
     go: GO_EXAMPLE
   };
   const activeCode = codeByLang[usageLang] || CURL_EXAMPLE;
-  const historyRows =
-    status === 'Pending' ? HISTORY_ROWS_PENDING : status === 'Rejected' ? HISTORY_ROWS_REJECTED : HISTORY_ROWS_ACTIVE;
   const showUsageExamples = status === 'Active';
 
   const handleCopy = async () => {
@@ -143,23 +142,70 @@ const APIKeyDetailPage = ({ credential, onBack, revealedKeyIds, onOpenRevealModa
         }
       `}</style>
       <PageSection variant="light">
+        {requestSubmitSuccessAlert && (
+          <Alert
+            variant={AlertVariant.success}
+            isInline
+            isLiveRegion
+            title="API key requested successfully"
+            timeout={8000}
+            onTimeout={() => onDismissRequestSubmitSuccessAlert?.()}
+            actionClose={
+              <Button
+                variant="plain"
+                onClick={() => onDismissRequestSubmitSuccessAlert?.()}
+                aria-label="Dismiss notification"
+                icon={<TimesIcon />}
+              />
+            }
+            style={{ marginBottom: 'var(--pf-t--global--spacer--md)' }}
+          />
+        )}
         <Breadcrumb className="api-key-detail-breadcrumb" style={{ flexWrap: 'wrap' }}>
-          <BreadcrumbItem>
-            <Button variant="link" onClick={onBack} isInline>
-              My API keys
-            </Button>
-          </BreadcrumbItem>
-          <BreadcrumbItem
-            isActive
-            style={{
-              maxWidth: 'none',
-              whiteSpace: 'normal',
-              wordBreak: 'break-word',
-              overflowWrap: 'anywhere'
-            }}
-          >
-            <ApiKeyNameText name={name} truncate={false} />
-          </BreadcrumbItem>
+          {breadcrumbSource === 'api-catalog' ? (
+            <>
+              <BreadcrumbItem>
+                <Button variant="link" onClick={onNavigateToApiCatalog} isInline>
+                  API catalog
+                </Button>
+              </BreadcrumbItem>
+              <BreadcrumbItem>
+                <Button variant="link" onClick={onNavigateToParentApi} isInline>
+                  {catalogApiName || api}
+                </Button>
+              </BreadcrumbItem>
+              <BreadcrumbItem
+                isActive
+                style={{
+                  maxWidth: 'none',
+                  whiteSpace: 'normal',
+                  wordBreak: 'break-word',
+                  overflowWrap: 'anywhere'
+                }}
+              >
+                <ApiKeyNameText name={name} truncate={false} />
+              </BreadcrumbItem>
+            </>
+          ) : (
+            <>
+              <BreadcrumbItem>
+                <Button variant="link" onClick={onBack} isInline>
+                  My API keys
+                </Button>
+              </BreadcrumbItem>
+              <BreadcrumbItem
+                isActive
+                style={{
+                  maxWidth: 'none',
+                  whiteSpace: 'normal',
+                  wordBreak: 'break-word',
+                  overflowWrap: 'anywhere'
+                }}
+              >
+                <ApiKeyNameText name={name} truncate={false} />
+              </BreadcrumbItem>
+            </>
+          )}
         </Breadcrumb>
 
         <Flex
@@ -192,9 +238,11 @@ const APIKeyDetailPage = ({ credential, onBack, revealedKeyIds, onOpenRevealModa
           </FlexItem>
           <FlexItem>
             <Flex gap={{ default: 'gapSm' }}>
-              <Button variant="secondary" onClick={() => onOpenEdit?.(credential)}>
-                Edit
-              </Button>
+              {status !== 'Rejected' && (
+                <Button variant="secondary" onClick={() => onOpenEdit?.(credential)}>
+                  Edit
+                </Button>
+              )}
               <Button variant="secondary" isDanger onClick={() => onOpenDelete?.(credential)}>
                 Delete
               </Button>
@@ -209,27 +257,8 @@ const APIKeyDetailPage = ({ credential, onBack, revealedKeyIds, onOpenRevealModa
 
       {activeTab === 'details' && (
         <PageSection>
-          {status === 'Rejected' && (
-            <Alert
-              variant={AlertVariant.warning}
-              isInline
-              title={
-                <>
-                  <strong>Rejection reason: </strong>
-                  {rejectionReason || 'No additional details were provided for this rejection.'}
-                </>
-              }
-              component="div"
-              actionLinks={
-                <AlertActionLink href="#" onClick={(e) => e.preventDefault()}>
-                  Request a new API key
-                </AlertActionLink>
-              }
-              style={{ marginBottom: '16px' }}
-            />
-          )}
           <Grid hasGutter>
-            <GridItem span={12} lg={6}>
+            <GridItem span={12} lg={showUsageExamples ? 6 : 12}>
               <DescriptionList>
                 <DescriptionListGroup>
                   <DescriptionListTerm>API key name</DescriptionListTerm>
@@ -288,7 +317,33 @@ const APIKeyDetailPage = ({ credential, onBack, revealedKeyIds, onOpenRevealModa
                 </DescriptionListGroup>
                 <DescriptionListGroup>
                   <DescriptionListTerm>Status</DescriptionListTerm>
-                  <DescriptionListDescription>{renderStatus(status)}</DescriptionListDescription>
+                  <DescriptionListDescription>
+                    <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }} alignItems={{ default: 'alignItemsFlexStart' }}>
+                      {renderStatus(status)}
+                      {status === 'Rejected' && (
+                        <>
+                          <div
+                            style={{
+                              maxWidth: 'min(100%, 36rem)',
+                              color: 'var(--pf-t--global--text--color--regular)',
+                              fontSize: 'var(--pf-t--global--font--size--body--default)',
+                              whiteSpace: 'normal',
+                              wordBreak: 'break-word',
+                              overflowWrap: 'anywhere'
+                            }}
+                          >
+                            <span style={{ fontWeight: 'var(--pf-t--global--font--weight--body--bold)' }}>
+                              Rejection reason:
+                            </span>{' '}
+                            {rejectionReason || 'No additional details were provided for this rejection.'}
+                          </div>
+                          <Button variant="link" isInline onClick={() => onRequestNewApiKey?.()}>
+                            Request a new API key
+                          </Button>
+                        </>
+                      )}
+                    </Flex>
+                  </DescriptionListDescription>
                 </DescriptionListGroup>
                 <DescriptionListGroup>
                   <DescriptionListTerm>Tier</DescriptionListTerm>
@@ -323,77 +378,49 @@ const APIKeyDetailPage = ({ credential, onBack, revealedKeyIds, onOpenRevealModa
               </DescriptionList>
             </GridItem>
 
-            <GridItem span={12} lg={6}>
-              <Flex direction={{ default: 'column' }} gap={{ default: 'gapLg' }}>
-                {showUsageExamples && (
-                  <Card isFullHeight>
-                    <CardTitle>
-                      <div>
-                        <div>Usage examples</div>
-                        <div
-                          style={{
-                            fontSize: 'var(--pf-t--global--font--size--body--sm)',
-                            fontWeight: 400,
-                            color: 'var(--pf-t--global--text--color--subtle)',
-                            marginTop: '4px'
-                          }}
-                        >
-                          Use these code examples to test the API with your tier key.
-                        </div>
+            {showUsageExamples && (
+              <GridItem span={12} lg={6}>
+                <Card isFullHeight>
+                  <CardTitle>
+                    <div>
+                      <div>Usage examples</div>
+                      <div
+                        style={{
+                          fontSize: 'var(--pf-t--global--font--size--body--sm)',
+                          fontWeight: 400,
+                          color: 'var(--pf-t--global--text--color--subtle)',
+                          marginTop: '4px'
+                        }}
+                      >
+                        Use these code examples to test the API with your tier key.
                       </div>
-                    </CardTitle>
-                    <CardBody>
-                      <Tabs
-                        activeKey={usageLang}
-                        onSelect={(_, k) => setUsageLang(k)}
-                        variant="secondary"
-                        style={{ marginBottom: 'var(--pf-t--global--spacer--md)' }}
-                      >
-                        <Tab eventKey="curl" title={<TabTitleText>cURL</TabTitleText>} />
-                        <Tab eventKey="node" title={<TabTitleText>Node.js</TabTitleText>} />
-                        <Tab eventKey="python" title={<TabTitleText>Python</TabTitleText>} />
-                        <Tab eventKey="go" title={<TabTitleText>Go</TabTitleText>} />
-                      </Tabs>
-                      <CodeBlock
-                        actions={
-                          <Tooltip content={copyTip}>
-                            <Button variant="plain" aria-label="Copy code" icon={<CopyIcon />} onClick={handleCopy} />
-                          </Tooltip>
-                        }
-                      >
-                        <CodeBlockCode>{activeCode}</CodeBlockCode>
-                      </CodeBlock>
-                    </CardBody>
-                  </Card>
-                )}
-
-                <Card>
-                  <CardTitle>History log</CardTitle>
+                    </div>
+                  </CardTitle>
                   <CardBody>
-                    <Table aria-label="API key history" variant="compact">
-                      <Thead>
-                        <Tr>
-                          <Th modifier="nowrap" width={40}>
-                            Timestamp
-                          </Th>
-                          <Th width={60}>Updates</Th>
-                        </Tr>
-                      </Thead>
-                      <Tbody>
-                        {historyRows.map((row) => (
-                          <Tr key={row.ts}>
-                            <Td modifier="nowrap" dataLabel="Timestamp">
-                              {row.ts}
-                            </Td>
-                            <Td dataLabel="Updates">{row.update}</Td>
-                          </Tr>
-                        ))}
-                      </Tbody>
-                    </Table>
+                    <Tabs
+                      activeKey={usageLang}
+                      onSelect={(_, k) => setUsageLang(k)}
+                      variant="secondary"
+                      style={{ marginBottom: 'var(--pf-t--global--spacer--md)' }}
+                    >
+                      <Tab eventKey="curl" title={<TabTitleText>cURL</TabTitleText>} />
+                      <Tab eventKey="node" title={<TabTitleText>Node.js</TabTitleText>} />
+                      <Tab eventKey="python" title={<TabTitleText>Python</TabTitleText>} />
+                      <Tab eventKey="go" title={<TabTitleText>Go</TabTitleText>} />
+                    </Tabs>
+                    <CodeBlock
+                      actions={
+                        <Tooltip content={copyTip}>
+                          <Button variant="plain" aria-label="Copy code" icon={<CopyIcon />} onClick={handleCopy} />
+                        </Tooltip>
+                      }
+                    >
+                      <CodeBlockCode>{activeCode}</CodeBlockCode>
+                    </CodeBlock>
                   </CardBody>
                 </Card>
-              </Flex>
-            </GridItem>
+              </GridItem>
+            )}
           </Grid>
         </PageSection>
       )}

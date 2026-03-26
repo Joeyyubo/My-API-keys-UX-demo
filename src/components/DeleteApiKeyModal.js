@@ -74,7 +74,7 @@ const DeleteApiKeyModal = ({ credential, isOpen, onClose, onConfirm }) => {
         </Form>
       </ModalBody>
       <ModalFooter>
-        <Button key="delete" variant="secondary" isDanger isDisabled={!canDelete} onClick={handleDelete}>
+        <Button key="delete" variant="danger" isDisabled={!canDelete} onClick={handleDelete}>
           Delete
         </Button>
         <Button key="cancel" variant="link" onClick={onClose}>

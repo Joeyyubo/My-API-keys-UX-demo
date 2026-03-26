@@ -78,14 +78,18 @@ const useCaseTwoLineStyle = {
   WebkitLineClamp: 2,
   WebkitBoxOrient: 'vertical',
   overflow: 'hidden',
+  textOverflow: 'ellipsis',
   wordBreak: 'break-word',
   overflowWrap: 'anywhere',
+  maxWidth: '100%',
+  width: '100%',
+  boxSizing: 'border-box',
   color: 'var(--pf-t--global--text--color--subtle)'
 };
 
 /**
- * API key approval “Use case” cell: up to two lines with ellipsis.
- * Tooltip only when content overflows the two-line clamp (ellipsis / hidden remainder), not when it fits fully.
+ * Table cell: at most two lines; overflow ends with "…" on the second line.
+ * Tooltip with full text only when content is clamped (not when it fits in two lines).
  */
 export function UseCaseTwoLineCell({ text, style, className }) {
   const ref = useRef(null);
@@ -100,7 +104,6 @@ export function UseCaseTwoLineCell({ text, style, className }) {
       if (!node) return;
       const sh = node.scrollHeight;
       const ch = node.clientHeight;
-      // Subpixel / late layout: any real overflow beyond the clamped box
       setIsClamped(sh > ch + 0.5);
     };
     update();
@@ -129,7 +132,13 @@ export function UseCaseTwoLineCell({ text, style, className }) {
     </span>
   );
 
-  return isClamped ? <Tooltip content={full}>{span}</Tooltip> : span;
+  return isClamped ? (
+    <Tooltip content={full}>
+      <span style={{ display: 'block', minWidth: 0, maxWidth: '100%' }}>{span}</span>
+    </Tooltip>
+  ) : (
+    <span style={{ display: 'block', minWidth: 0, maxWidth: '100%' }}>{span}</span>
+  );
 }
 
 /**

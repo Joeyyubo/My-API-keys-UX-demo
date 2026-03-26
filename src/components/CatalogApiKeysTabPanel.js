@@ -7,6 +7,7 @@ import {
   Icon,
   Label,
   MenuToggle,
+  Popover,
   SearchInput,
   Toolbar,
   ToolbarContent,
@@ -15,30 +16,11 @@ import {
   ToolbarItem,
   Tooltip
 } from '@patternfly/react-core';
-import {
-  Table,
-  Thead,
-  Tr,
-  Th,
-  Tbody,
-  Td,
-  ExpandableRowContent
-} from '@patternfly/react-table';
-import {
-  expandableRowContentStyleAfterExpandColumn,
-  expandedRowTdPaddingInline
-} from '../utils/expandableTableRowContentStyles';
-import {
-  EllipsisVIcon,
-  CheckCircleIcon,
-  PendingIcon,
-  ExclamationCircleIcon,
-  AngleRightIcon,
-  AngleDownIcon
-} from '@patternfly/react-icons';
+import { Table, Thead, Tr, Th, Tbody, Td } from '@patternfly/react-table';
+import { EllipsisVIcon, CheckCircleIcon, PendingIcon, ExclamationCircleIcon } from '@patternfly/react-icons';
 import { TIER_TOOLTIPS, CREDENTIAL_TIER_OPTIONS, TIER_LIMIT } from '../data/apiCredentialsModel';
 import { renderApiKeyField } from './apiKeyFieldDisplay';
-import { getApiKeyNameTableDisplay } from './ApiKeyNameText';
+import { getApiKeyNameTableDisplay, UseCaseTwoLineCell } from './ApiKeyNameText';
 import {
   TierSortableColumnHeader,
   TIER_TABLE_COLUMN_STYLE
@@ -55,17 +37,25 @@ function apiKeyColumnRank(row, revealedSet) {
 
 const linkStyle = { color: 'var(--pf-t--global--text--color--link--default)' };
 
+const REJECTION_REASON_FALLBACK =
+  'ion test.em ipsum dolor sit amururururtur at.';
+
 /**
- * API keys tab on API catalog details (toolbar + expandable sortable table).
+ * API keys tab on API catalog details (toolbar + sortable table).
  */
-const CatalogApiKeysTabPanel = ({ rows, onOpenDelete }) => {
+const CatalogApiKeysTabPanel = ({
+  rows,
+  onOpenDelete,
+  onOpenEdit,
+  onRequestApiKey,
+  onApiKeyNameClick
+}) => {
   const [statusFilterOpen, setStatusFilterOpen] = useState(false);
   const [tierFilterOpen, setTierFilterOpen] = useState(false);
   const [statusFilters, setStatusFilters] = useState([]);
   const [tierFilters, setTierFilters] = useState([]);
   const [actionsOpenRowId, setActionsOpenRowId] = useState(null);
   const [searchValue, setSearchValue] = useState('');
-  const [expandedRows, setExpandedRows] = useState({});
   const [sortState, setSortState] = useState({
     index: 1,
     direction: 'desc',
@@ -97,15 +87,18 @@ const CatalogApiKeysTabPanel = ({ rows, onOpenDelete }) => {
           cmp = (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' });
           break;
         case 2:
-          cmp = (STATUS_RANK[a.status] ?? 0) - (STATUS_RANK[b.status] ?? 0);
+          cmp = (a.useCase || '').localeCompare(b.useCase || '', undefined, { sensitivity: 'base' });
           break;
         case 3:
-          cmp = (TIER_LIMIT[a.tier] ?? 0) - (TIER_LIMIT[b.tier] ?? 0);
+          cmp = (STATUS_RANK[a.status] ?? 0) - (STATUS_RANK[b.status] ?? 0);
           break;
         case 4:
-          cmp = apiKeyColumnRank(a, revealedSet) - apiKeyColumnRank(b, revealedSet);
+          cmp = (TIER_LIMIT[a.tier] ?? 0) - (TIER_LIMIT[b.tier] ?? 0);
           break;
         case 5:
+          cmp = apiKeyColumnRank(a, revealedSet) - apiKeyColumnRank(b, revealedSet);
+          break;
+        case 6:
           cmp = (a.requestedTime || '').localeCompare(b.requestedTime || '', undefined, { numeric: true });
           break;
         default:
@@ -133,17 +126,19 @@ const CatalogApiKeysTabPanel = ({ rows, onOpenDelete }) => {
     );
   };
 
-  const toggleExpand = (id) => {
-    setExpandedRows((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
   const renderStatus = (status) => {
     const isActive = status === 'Active';
     const isPending = status === 'Pending';
     const iconStatus = isActive ? 'success' : isPending ? 'info' : 'danger';
     const StatusIcon = isActive ? CheckCircleIcon : isPending ? PendingIcon : ExclamationCircleIcon;
     return (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 'var(--pf-t--global--spacer--sm)'
+        }}
+      >
         <Icon size="sm" status={iconStatus} style={{ flexShrink: 0 }}>
           <StatusIcon />
         </Icon>
@@ -152,9 +147,107 @@ const CatalogApiKeysTabPanel = ({ rows, onOpenDelete }) => {
     );
   };
 
+  const renderRejectedStatus = (row) => {
+    const reason = (row.rejectionReason && String(row.rejectionReason).trim()) || REJECTION_REASON_FALLBACK;
+    const popoverId = `catalog-api-key-rejected-${row.id}`;
+    return (
+      <Popover
+        id={popoverId}
+        headerContent={
+          <span
+            style={{
+              fontWeight: 'var(--pf-t--global--font--weight--body--bold)',
+              color: 'var(--pf-t--global--text--color--regular)'
+            }}
+          >
+            Rejection reason
+          </span>
+        }
+        bodyContent={
+          <div
+            style={{
+              color: 'var(--pf-t--global--text--color--regular)',
+              fontSize: 'var(--pf-t--global--font--size--body--default)'
+            }}
+          >
+            {reason}
+          </div>
+        }
+        footerContent={(hide) => (
+          <Button
+            variant="link"
+            isInline
+            onClick={() => {
+              hide();
+              onRequestApiKey?.();
+            }}
+          >
+            Request a new API key
+          </Button>
+        )}
+        showClose
+        closeBtnAriaLabel="Close rejection details"
+        position="right"
+        distance={8}
+        appendTo={() => document.body}
+        hideOnOutsideClick
+        zIndex={400}
+        minWidth="min(18rem, 90vw)"
+        maxWidth="min(22rem, 92vw)"
+      >
+        <Button
+          variant="link"
+          isInline
+          aria-label={`Rejected — view rejection reason for ${row.name || 'API key'}`}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            padding: 0
+          }}
+        >
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 'var(--pf-t--global--spacer--sm)'
+            }}
+          >
+            <Icon size="sm" status="danger" style={{ flexShrink: 0 }}>
+              <ExclamationCircleIcon />
+            </Icon>
+            <span>Rejected</span>
+          </span>
+        </Button>
+      </Popover>
+    );
+  };
+
+  const renderStatusCell = (row) => {
+    if (row.status === 'Rejected') {
+      return renderRejectedStatus(row);
+    }
+    return renderStatus(row.status);
+  };
+
   const renderNameCell = (row) => {
     const { display, full, isTruncated } = getApiKeyNameTableDisplay(row.name);
-    const inner = <span style={linkStyle}>{display}</span>;
+    const clickable =
+      typeof onApiKeyNameClick === 'function' &&
+      (row.status === 'Active' || row.status === 'Pending' || row.status === 'Rejected');
+    const inner = clickable ? (
+      <Button
+        variant="link"
+        isInline
+        onClick={(e) => {
+          e.stopPropagation();
+          onApiKeyNameClick(row);
+        }}
+      >
+        {display}
+      </Button>
+    ) : (
+      <span style={linkStyle}>{display}</span>
+    );
     if (isTruncated) {
       return (
         <Tooltip content={full}>
@@ -303,122 +396,96 @@ const CatalogApiKeysTabPanel = ({ rows, onOpenDelete }) => {
         <Table aria-label="API keys for this API product">
           <Thead>
             <Tr>
-              <Th
-                style={{
-                  width: 'var(--pf-t--global--spacer--2xl)',
-                  paddingLeft: 'var(--pf-t--global--spacer--sm)',
-                  paddingRight: 'var(--pf-t--global--spacer--xs)'
-                }}
-              />
-              <Th sort={{ columnIndex: 1, sortBy: sortState, onSort: handleSort }}>API key name</Th>
-              <Th sort={{ columnIndex: 2, sortBy: sortState, onSort: handleSort }}>Status</Th>
+              <Th sort={{ columnIndex: 1, sortBy: sortState, onSort: handleSort }}>Name</Th>
+              <Th sort={{ columnIndex: 2, sortBy: sortState, onSort: handleSort }}>Use case</Th>
+              <Th sort={{ columnIndex: 3, sortBy: sortState, onSort: handleSort }}>Status</Th>
               <Th dataLabel="Tier" style={TIER_TABLE_COLUMN_STYLE}>
-                <TierSortableColumnHeader columnIndex={3} sortBy={sortState} onSort={handleSort} />
+                <TierSortableColumnHeader columnIndex={4} sortBy={sortState} onSort={handleSort} />
               </Th>
-              <Th sort={{ columnIndex: 4, sortBy: sortState, onSort: handleSort }}>API key</Th>
-              <Th sort={{ columnIndex: 5, sortBy: sortState, onSort: handleSort }}>Requested time</Th>
+              <Th sort={{ columnIndex: 5, sortBy: sortState, onSort: handleSort }}>API key</Th>
+              <Th sort={{ columnIndex: 6, sortBy: sortState, onSort: handleSort }}>Requested time</Th>
               <Th />
             </Tr>
           </Thead>
           <Tbody>
             {sortedRows.map((row) => (
-              <React.Fragment key={row.id}>
-                <Tr style={expandedRows[row.id] ? { borderBottom: 'none' } : undefined}>
-                  <Td
-                    style={{
-                      width: 'var(--pf-t--global--spacer--2xl)',
-                      paddingLeft: 'var(--pf-t--global--spacer--sm)',
-                      paddingRight: 'var(--pf-t--global--spacer--xs)',
-                      verticalAlign: 'middle'
-                    }}
+              <Tr key={row.id}>
+                <Td style={{ verticalAlign: 'middle' }}>{renderNameCell(row)}</Td>
+                <Td
+                  style={{
+                    verticalAlign: 'middle',
+                    maxWidth: 'min(18rem, 36vw)',
+                    width: 'min(18rem, 36vw)',
+                    minWidth: 0
+                  }}
+                >
+                  <UseCaseTwoLineCell text={row.useCase} />
+                </Td>
+                <Td style={{ verticalAlign: 'middle' }}>{renderStatusCell(row)}</Td>
+                <Td style={{ verticalAlign: 'middle', ...TIER_TABLE_COLUMN_STYLE }}>
+                  <Tooltip content={TIER_TOOLTIPS[row.tier] || `${row.tier} tier`}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                      <Label variant="outline" isCompact>
+                        {row.tier}
+                      </Label>
+                    </span>
+                  </Tooltip>
+                </Td>
+                <Td style={{ verticalAlign: 'middle' }}>
+                  {renderApiKeyField({
+                    status: row.status,
+                    rowId: row.id,
+                    apiKeyState: row.apiKeyState,
+                    revealedKeyIds: revealedSet,
+                    onOpenReveal: undefined,
+                    interactive: false
+                  })}
+                </Td>
+                <Td style={{ verticalAlign: 'middle' }}>{row.requestedTime}</Td>
+                <Td style={{ verticalAlign: 'middle' }}>
+                  <Dropdown
+                    isOpen={actionsOpenRowId === row.id}
+                    onOpenChange={(open) => setActionsOpenRowId(open ? row.id : null)}
+                    onSelect={() => setActionsOpenRowId(null)}
+                    toggle={(toggleRef) => (
+                      <MenuToggle
+                        ref={toggleRef}
+                        aria-label="Actions"
+                        variant="plain"
+                        onClick={() => setActionsOpenRowId(actionsOpenRowId === row.id ? null : row.id)}
+                        style={{ display: 'inline-flex', alignItems: 'center' }}
+                      >
+                        <EllipsisVIcon />
+                      </MenuToggle>
+                    )}
                   >
-                    <Button
-                      variant="plain"
-                      aria-label={expandedRows[row.id] ? 'Collapse' : 'Expand'}
-                      onClick={() => toggleExpand(row.id)}
-                      style={{ display: 'inline-flex', alignItems: 'center' }}
-                    >
-                      {expandedRows[row.id] ? <AngleDownIcon /> : <AngleRightIcon />}
-                    </Button>
-                  </Td>
-                  <Td style={{ verticalAlign: 'middle' }}>{renderNameCell(row)}</Td>
-                  <Td style={{ verticalAlign: 'middle' }}>{renderStatus(row.status)}</Td>
-                  <Td style={{ verticalAlign: 'middle', ...TIER_TABLE_COLUMN_STYLE }}>
-                    <Tooltip content={TIER_TOOLTIPS[row.tier] || `${row.tier} tier`}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-                        <Label variant="outline" isCompact>
-                          {row.tier}
-                        </Label>
-                      </span>
-                    </Tooltip>
-                  </Td>
-                  <Td style={{ verticalAlign: 'middle' }}>
-                    {renderApiKeyField({
-                      status: row.status,
-                      rowId: row.id,
-                      apiKeyState: row.apiKeyState,
-                      revealedKeyIds: revealedSet,
-                      onOpenReveal: undefined,
-                      interactive: false
-                    })}
-                  </Td>
-                  <Td style={{ verticalAlign: 'middle' }}>{row.requestedTime}</Td>
-                  <Td style={{ verticalAlign: 'middle' }}>
-                    <Dropdown
-                      isOpen={actionsOpenRowId === row.id}
-                      onOpenChange={(open) => setActionsOpenRowId(open ? row.id : null)}
-                      onSelect={() => setActionsOpenRowId(null)}
-                      toggle={(toggleRef) => (
-                        <MenuToggle
-                          ref={toggleRef}
-                          aria-label="Actions"
-                          variant="plain"
-                          onClick={() => setActionsOpenRowId(actionsOpenRowId === row.id ? null : row.id)}
-                          style={{ display: 'inline-flex', alignItems: 'center' }}
-                        >
-                          <EllipsisVIcon />
-                        </MenuToggle>
-                      )}
-                    >
-                      <DropdownList>
-                        <DropdownItem key="edit" onClick={() => setActionsOpenRowId(null)}>
-                          Edit
-                        </DropdownItem>
+                    <DropdownList>
+                      {row.status !== 'Rejected' && onOpenEdit && (
                         <DropdownItem
-                          key="delete"
-                          isDanger
-                          onClick={() => {
+                          key="edit"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenEdit(row);
                             setActionsOpenRowId(null);
-                            onOpenDelete?.(row);
                           }}
                         >
-                          Delete
+                          Edit
                         </DropdownItem>
-                      </DropdownList>
-                    </Dropdown>
-                  </Td>
-                </Tr>
-                {expandedRows[row.id] && (
-                  <Tr isExpanded style={{ borderTop: 'none' }}>
-                    <Td
-                      colSpan={7}
-                      style={{
-                        borderTop: 'none',
-                        paddingTop: 0,
-                        paddingBottom: 'var(--pf-t--global--spacer--md)',
-                        verticalAlign: 'top',
-                        boxShadow: 'none',
-                        ...expandedRowTdPaddingInline
-                      }}
-                    >
-                      <ExpandableRowContent style={expandableRowContentStyleAfterExpandColumn}>
-                        <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>Use case</div>
-                        <div style={{ color: 'var(--pf-t--global--text--color--subtle)' }}>{row.useCase}</div>
-                      </ExpandableRowContent>
-                    </Td>
-                  </Tr>
-                )}
-              </React.Fragment>
+                      )}
+                      <DropdownItem
+                        key="delete"
+                        isDanger
+                        onClick={() => {
+                          setActionsOpenRowId(null);
+                          onOpenDelete?.(row);
+                        }}
+                      >
+                        Delete
+                      </DropdownItem>
+                    </DropdownList>
+                  </Dropdown>
+                </Td>
+              </Tr>
             ))}
           </Tbody>
         </Table>

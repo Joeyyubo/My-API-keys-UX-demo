@@ -193,22 +193,51 @@ export const API_KEY_NAME_DUPLICATE_ERROR =
   'API key name already in use. Enter a unique name.';
 
 export function buildCredentialsData() {
-  return KEY_NAMES.map((name, i) => {
+  const rows = KEY_NAMES.map((name, i) => {
     const apiName = CATALOG_PRODUCT_NAMES[i % CATALOG_PRODUCT_NAMES.length];
     const catalog = getCatalogProductByName(apiName);
     return {
-    id: `cred-${i}`,
-    name,
-    owner: catalog?.owner ?? CREDENTIAL_OWNERS[i % CREDENTIAL_OWNERS.length],
-    api: apiName,
-    status: STATUSES[i],
-    tier: TIERS[i],
-    apiKeyState: API_KEY_STATES[i],
-    requestedTime: REQUESTED_TIME_DISPLAY,
-    rejectionReason: REJECTION_REASONS[i] || undefined,
-    useCase: USE_CASE_MOCK_SAMPLES[i % USE_CASE_MOCK_SAMPLES.length]
-  };
+      id: `cred-${i}`,
+      name,
+      owner: catalog?.owner ?? CREDENTIAL_OWNERS[i % CREDENTIAL_OWNERS.length],
+      api: apiName,
+      status: STATUSES[i],
+      tier: TIERS[i],
+      apiKeyState: API_KEY_STATES[i],
+      requestedTime: REQUESTED_TIME_DISPLAY,
+      rejectionReason: REJECTION_REASONS[i] || undefined,
+      useCase: USE_CASE_MOCK_SAMPLES[i % USE_CASE_MOCK_SAMPLES.length]
+    };
   });
+  const primaryCatalogApi = CATALOG_PRODUCT_NAMES[0];
+  if (!primaryCatalogApi) return rows;
+  return [
+    ...rows,
+    {
+      id: 'cred-catalog-rejected-1',
+      name: 'Partner portal integration',
+      owner: CREDENTIAL_OWNERS[2],
+      api: primaryCatalogApi,
+      status: 'Rejected',
+      tier: 'High',
+      apiKeyState: 'empty',
+      requestedTime: REQUESTED_TIME_DISPLAY,
+      rejectionReason: 'Requested scope is not approved for this API product.',
+      useCase: USE_CASE_EXPANDED_TEXT
+    },
+    {
+      id: 'cred-catalog-rejected-2',
+      name: 'Batch ETL connector',
+      owner: CREDENTIAL_OWNERS[5],
+      api: primaryCatalogApi,
+      status: 'Rejected',
+      tier: 'Low',
+      apiKeyState: 'empty',
+      requestedTime: REQUESTED_TIME_DISPLAY,
+      rejectionReason: 'Insufficient business justification for production access.',
+      useCase: USE_CASE_EXPANDED_TEXT
+    }
+  ];
 }
 
 /**
@@ -247,6 +276,28 @@ export function buildCatalogDetailsApiKeysDemo(catalogApiName) {
       apiKeyState: 'masked',
       requestedTime: 'Jan 24, 2026 10:15',
       useCase: USE_CASE_EXPANDED_TEXT
+    },
+    {
+      id: base('4'),
+      name: 'Partner portal integration',
+      api: catalogApiName,
+      status: 'Rejected',
+      tier: 'High',
+      apiKeyState: 'empty',
+      requestedTime: 'Jan 22, 2026 14:30',
+      useCase: USE_CASE_EXPANDED_TEXT,
+      rejectionReason: 'Requested scope is not approved for this API product.'
+    },
+    {
+      id: base('5'),
+      name: 'Batch ETL connector',
+      api: catalogApiName,
+      status: 'Rejected',
+      tier: 'Low',
+      apiKeyState: 'empty',
+      requestedTime: 'Jan 20, 2026 09:00',
+      useCase: USE_CASE_EXPANDED_TEXT,
+      rejectionReason: 'Insufficient business justification for production access.'
     }
   ];
 }

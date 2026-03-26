@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Page,
   PageSection,
@@ -82,6 +82,11 @@ const App = () => {
   const [requestKeySuccessToast, setRequestKeySuccessToast] = useState(null);
   const [editKeySuccessToast, setEditKeySuccessToast] = useState(null);
   const [deleteKeySuccessToast, setDeleteKeySuccessToast] = useState(null);
+  /** After closing API key detail opened from catalog API keys tab, reopen API details on API keys tab. */
+  const [resumeApiDetailsKeysTab, setResumeApiDetailsKeysTab] = useState(false);
+  /** Inline success on API key details after Request API key from that page (no nav away). */
+  const [keyDetailRequestSuccessAlert, setKeyDetailRequestSuccessAlert] = useState(false);
+  const requestModalOpenedFromKeyDetailRef = useRef(false);
 
   const editingCredential = editCredentialId ? credentialsList.find((c) => c.id === editCredentialId) : null;
   const deletingCredential = deleteCredentialId ? credentialsList.find((c) => c.id === deleteCredentialId) : null;
@@ -126,6 +131,17 @@ const App = () => {
     setRequestApiKeyOpen(true);
   }, []);
 
+  /** From Rejected API key details: open request modal on current page (no navigation). */
+  const openRequestModalFromKeyDetail = useCallback(() => {
+    requestModalOpenedFromKeyDetailRef.current = true;
+    openRequestApiKeyModal();
+  }, [openRequestApiKeyModal]);
+
+  const closeRequestApiKeyModal = useCallback(() => {
+    requestModalOpenedFromKeyDetailRef.current = false;
+    setRequestApiKeyOpen(false);
+  }, []);
+
   const handleRequestApiKeySubmit = ({ api: apiName, tier, name, useCase }) => {
     const id = `cred-${Date.now()}`;
     let createdName = '';
@@ -148,11 +164,18 @@ const App = () => {
     });
     setEditKeySuccessToast(null);
     setDeleteKeySuccessToast(null);
-    setRequestKeySuccessToast({
-      api: apiName,
-      keyName: createdName,
-      credentialId: id
-    });
+    const fromKeyDetail = requestModalOpenedFromKeyDetailRef.current;
+    requestModalOpenedFromKeyDetailRef.current = false;
+    if (fromKeyDetail) {
+      setRequestKeySuccessToast(null);
+      setKeyDetailRequestSuccessAlert(true);
+    } else {
+      setRequestKeySuccessToast({
+        api: apiName,
+        keyName: createdName,
+        credentialId: id
+      });
+    }
   };
 
   const dismissRequestKeyToast = useCallback(() => setRequestKeySuccessToast(null), []);
@@ -173,13 +196,19 @@ const App = () => {
     if (!editKeySuccessToast?.credentialId) return;
     const id = editKeySuccessToast.credentialId;
     const row = credentialsList.find((c) => c.id === id);
+    setEditKeySuccessToast(null);
+    if (!row) return;
+    setSelectedApiKey(row);
+    if (activeItem === 'internal-portals' && selectedApiDetails && row.api === selectedApiDetails) {
+      return;
+    }
     setActiveItem('api-access');
     setSelectedApiDetails(null);
-    setEditKeySuccessToast(null);
-    if (row) setSelectedApiKey(row);
-  }, [editKeySuccessToast, credentialsList]);
+  }, [editKeySuccessToast, credentialsList, activeItem, selectedApiDetails]);
 
   const dismissDeleteKeyToast = useCallback(() => setDeleteKeySuccessToast(null), []);
+
+  const consumeResumeApiDetailsKeysTab = useCallback(() => setResumeApiDetailsKeysTab(false), []);
 
   const handleDeleteApiKeyConfirm = (id) => {
     const row = credentialsList.find((c) => c.id === id);
@@ -208,9 +237,15 @@ const App = () => {
     setRevealModalRowId(null);
     setEditCredentialId(null);
     setDeleteCredentialId(null);
+    setResumeApiDetailsKeysTab(false);
     setSelectedApiDetails(apiName);
     setActiveItem('internal-portals');
   };
+
+  const openCatalogApiDetails = useCallback((apiName) => {
+    setResumeApiDetailsKeysTab(false);
+    setSelectedApiDetails(apiName);
+  }, []);
 
   const onNavToggle = () => {
     setIsNavOpen(!isNavOpen);
@@ -230,6 +265,12 @@ const App = () => {
       setIsInternalPortalExpanded(true);
     }
   }, [activeItem]);
+
+  useEffect(() => {
+    setKeyDetailRequestSuccessAlert(false);
+  }, [selectedApiKey?.id]);
+
+  const dismissKeyDetailRequestSuccessAlert = useCallback(() => setKeyDetailRequestSuccessAlert(false), []);
 
   useEffect(() => {
     if (!requestKeySuccessToast) return;
@@ -473,18 +514,53 @@ const App = () => {
         return <RoutesPage onCreateHTTPRoute={handleCreateHTTPRouteFromRoutes} />;
       case 'internal-portals':
         if (selectedApiDetails) {
+          if (selectedApiKey && selectedApiKey.api === selectedApiDetails) {
+            return (
+              <APIKeyDetailPage
+                credential={selectedApiKey}
+                breadcrumbSource="api-catalog"
+                catalogApiName={selectedApiDetails}
+                onNavigateToApiCatalog={() => {
+                  setSelectedApiKey(null);
+                  setSelectedApiDetails(null);
+                  setResumeApiDetailsKeysTab(false);
+                }}
+                onNavigateToParentApi={() => {
+                  setSelectedApiKey(null);
+                  setResumeApiDetailsKeysTab(true);
+                }}
+                revealedKeyIds={revealedKeyIds}
+                onOpenRevealModal={setRevealModalRowId}
+                onOpenEdit={(row) => setEditCredentialId(row.id)}
+                onOpenDelete={(row) => setDeleteCredentialId(row.id)}
+                onRequestNewApiKey={openRequestModalFromKeyDetail}
+                requestSubmitSuccessAlert={keyDetailRequestSuccessAlert}
+                onDismissRequestSubmitSuccessAlert={dismissKeyDetailRequestSuccessAlert}
+              />
+            );
+          }
           return (
             <APIDetailsPage
               apiName={selectedApiDetails}
-              onBack={() => setSelectedApiDetails(null)}
+              onBack={() => {
+                setSelectedApiDetails(null);
+                setResumeApiDetailsKeysTab(false);
+              }}
               breadcrumbParent="APIs"
               onRequestApiKey={openRequestApiKeyModal}
               apiKeysRows={credentialsList.filter((c) => c.api === selectedApiDetails)}
+              onOpenEdit={(row) => setEditCredentialId(row.id)}
               onOpenDelete={(row) => setDeleteCredentialId(row.id)}
+              onOpenApiKeyDetail={(row) => {
+                setResumeApiDetailsKeysTab(true);
+                setSelectedApiKey(row);
+              }}
+              resumeApiKeysTab={resumeApiDetailsKeysTab}
+              onResumeApiKeysTabConsumed={consumeResumeApiDetailsKeysTab}
             />
           );
         }
-        return <PortalPage onApiNameClick={setSelectedApiDetails} />;
+        return <PortalPage onApiNameClick={openCatalogApiDetails} />;
       case 'api-access':
         if (selectedApiKey) {
         return (
@@ -495,6 +571,9 @@ const App = () => {
               onOpenRevealModal={setRevealModalRowId}
               onOpenEdit={(row) => setEditCredentialId(row.id)}
               onOpenDelete={(row) => setDeleteCredentialId(row.id)}
+              onRequestNewApiKey={openRequestModalFromKeyDetail}
+              requestSubmitSuccessAlert={keyDetailRequestSuccessAlert}
+              onDismissRequestSubmitSuccessAlert={dismissKeyDetailRequestSuccessAlert}
             />
           );
         }
@@ -511,7 +590,7 @@ const App = () => {
           />
         );
       default:
-        return <PortalPage onApiNameClick={setSelectedApiDetails} />;
+        return <PortalPage onApiNameClick={openCatalogApiDetails} />;
     }
   };
 
@@ -579,7 +658,7 @@ const App = () => {
       />
       <RequestApiKeyModal
         isOpen={requestApiKeyOpen}
-        onClose={() => setRequestApiKeyOpen(false)}
+        onClose={closeRequestApiKeyModal}
         onSubmit={handleRequestApiKeySubmit}
         existingKeyNames={credentialNamesForRequestModal}
       />

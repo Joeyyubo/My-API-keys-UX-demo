@@ -6,7 +6,7 @@ import { SortColumn, SortByDirection } from '@patternfly/react-table';
 import { QuestionCircleHelpTrigger } from './QuestionCircleHelpTrigger';
 
 const TIER_POPOVER_BODY = (
-  <p style={{ margin: 0 }}>A Tier is a set of rate limits defined within the PlanPolicy.</p>
+  <p style={{ margin: 0 }}>API product limit tiers.</p>
 );
 
 /** Min width for Tier header (label + sort + help). Keep modest so the column does not look oversized. */
@@ -20,7 +20,7 @@ export const TIER_TABLE_COLUMN_STYLE = {
 };
 
 /**
- * Sortable "Tier" header with FA question-circle popover (My API keys / API key approval).
+ * Sortable "Tier" header with FA question-circle popover (My API keys / API catalog API keys).
  */
 export function TierSortableColumnHeader({ columnIndex, sortBy, onSort }) {
   const isSortedBy = sortBy && columnIndex === sortBy.index;

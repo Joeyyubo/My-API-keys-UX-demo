@@ -89,6 +89,9 @@ const RequestApiKeyModal = ({ isOpen, onClose, onSubmit, existingKeyNames = [] }
     return null;
   }, [trimmedKeyName, existingNamesLower]);
 
+  /** PF TextInput: success = green border + check when name is non-empty and valid */
+  const nameFieldValidated = nameValidationError ? 'error' : trimmedKeyName ? 'success' : 'default';
+
   const handleApiSelect = (_event, selection) => {
     setApi(selection);
     setTier('');
@@ -368,19 +371,14 @@ const RequestApiKeyModal = ({ isOpen, onClose, onSubmit, existingKeyNames = [] }
             ) : null}
           </FormGroup>
 
-          <FormGroup
-            role="group"
-            label="API key name"
-            fieldId="request-api-key-name"
-            validated={nameValidationError ? 'error' : 'default'}
-          >
+          <FormGroup role="group" label="API key name" fieldId="request-api-key-name">
             <TextInput
               id="request-api-key-name"
               value={name}
               onChange={(_e, v) => setName(v)}
               aria-label="API key name"
               aria-invalid={nameValidationError ? true : undefined}
-              validated={nameValidationError ? 'error' : 'default'}
+              validated={nameFieldValidated}
               style={{ width: '100%' }}
             />
             {nameValidationError ? (

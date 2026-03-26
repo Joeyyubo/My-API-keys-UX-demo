@@ -19,9 +19,7 @@ import {
   ToolbarGroup,
   ToolbarItem,
   ToolbarFilter,
-  Alert,
-  AlertVariant,
-  AlertActionLink
+  Popover
 } from '@patternfly/react-core';
 import { TIER_TOOLTIPS, TIER_LIMIT, CREDENTIAL_TIER_OPTIONS } from '../data/apiCredentialsModel';
 import { renderApiKeyField } from './apiKeyFieldDisplay';
@@ -47,6 +45,7 @@ import {
   expandableRowContentStyleAfterExpandColumn,
   expandedRowTdPaddingInline
 } from '../utils/expandableTableRowContentStyles';
+import { borderDefaultStyle } from '../styles/pf6Tokens';
 import {
   FilterIcon,
   EllipsisVIcon,
@@ -59,6 +58,9 @@ import {
 
 const STATUS_OPTIONS = ['Active', 'Pending', 'Rejected', 'Revoked', 'Expired'];
 const STATUS_RANK = { Active: 3, Pending: 2, Rejected: 1 };
+
+const REJECTION_REASON_FALLBACK =
+  'ion test.em ipsum dolor sit amururururtur at.';
 
 function apiKeyColumnRank(row, revealedKeyIds) {
   if (row.status === 'Active' && row.apiKeyState === 'masked') return 4;
@@ -171,13 +173,100 @@ const APICredentialsPage = ({
     const iconStatus = isActive ? 'success' : isPending ? 'info' : 'danger';
     const StatusIcon = isActive ? CheckCircleIcon : isPending ? PendingIcon : ExclamationCircleIcon;
     return (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 'var(--pf-t--global--spacer--sm)'
+        }}
+      >
         <Icon size="sm" status={iconStatus} style={{ flexShrink: 0 }}>
           <StatusIcon />
         </Icon>
         <span style={{ color: 'var(--pf-t--global--text--color--regular)' }}>{status}</span>
       </span>
     );
+  };
+
+  const renderRejectedStatus = (row) => {
+    const reason = (row.rejectionReason && String(row.rejectionReason).trim()) || REJECTION_REASON_FALLBACK;
+    return (
+      <Popover
+        id={`my-api-keys-rejected-${row.id}`}
+        headerContent={
+          <span
+            style={{
+              fontWeight: 'var(--pf-t--global--font--weight--body--bold)',
+              color: 'var(--pf-t--global--text--color--regular)'
+            }}
+          >
+            Rejection reason
+          </span>
+        }
+        bodyContent={
+          <div
+            style={{
+              color: 'var(--pf-t--global--text--color--regular)',
+              fontSize: 'var(--pf-t--global--font--size--body--default)'
+            }}
+          >
+            {reason}
+          </div>
+        }
+        footerContent={(hide) => (
+          <Button
+            variant="link"
+            isInline
+            onClick={() => {
+              hide();
+              onOpenRequestApiKey?.();
+            }}
+          >
+            Request a new API key
+          </Button>
+        )}
+        showClose
+        closeBtnAriaLabel="Close rejection details"
+        position="right"
+        distance={8}
+        appendTo={() => document.body}
+        hideOnOutsideClick
+        zIndex={400}
+        minWidth="min(18rem, 90vw)"
+        maxWidth="min(22rem, 92vw)"
+      >
+        <Button
+          variant="link"
+          isInline
+          aria-label={`Rejected — view rejection reason for ${row.name || 'API key'}`}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            padding: 0
+          }}
+        >
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 'var(--pf-t--global--spacer--sm)'
+            }}
+          >
+            <Icon size="sm" status="danger" style={{ flexShrink: 0 }}>
+              <ExclamationCircleIcon />
+            </Icon>
+            <span>Rejected</span>
+          </span>
+        </Button>
+      </Popover>
+    );
+  };
+
+  const renderStatusCell = (row) => {
+    if (row.status === 'Rejected') {
+      return renderRejectedStatus(row);
+    }
+    return renderStatus(row.status);
   };
 
   const renderApiKeyNameCell = (row) => {
@@ -252,6 +341,46 @@ const APICredentialsPage = ({
         }
         .toolbar-api-credentials .pf-v6-c-label-group .pf-v6-c-label.pf-m-outline .pf-v6-c-label__actions .pf-v6-c-button {
           --pf-v6-c-button__icon--Color: var(--pf-t--global--icon--color--regular);
+        }
+        /* Fixed column widths so expanding a row (colspan detail) does not reflow header/body columns */
+        .my-api-keys-table.pf-v6-c-table {
+          table-layout: fixed;
+          width: 100%;
+        }
+        .my-api-keys-table thead th:nth-child(1) {
+          width: 4%;
+        }
+        .my-api-keys-table thead th:nth-child(2) {
+          width: 21%;
+        }
+        .my-api-keys-table thead th:nth-child(3) {
+          width: 12%;
+        }
+        .my-api-keys-table thead th:nth-child(4) {
+          width: 12%;
+        }
+        .my-api-keys-table thead th:nth-child(5) {
+          width: 10%;
+        }
+        .my-api-keys-table thead th:nth-child(6) {
+          width: 10%;
+        }
+        .my-api-keys-table thead th:nth-child(7) {
+          width: 16%;
+        }
+        .my-api-keys-table thead th:nth-child(8) {
+          width: 10%;
+        }
+        .my-api-keys-table thead th:nth-child(9) {
+          width: 5%;
+        }
+        .my-api-keys-table tbody > tr > td {
+          vertical-align: middle;
+        }
+        .my-api-keys-table .pf-v6-c-table__expandable-row-content {
+          overflow-wrap: anywhere;
+          word-break: break-word;
+          max-width: 100%;
         }
       `}</style>
       <PageSection variant="light">
@@ -394,12 +523,11 @@ const APICredentialsPage = ({
         </Toolbar>
 
         <div style={{ marginTop: 'var(--pf-t--global--spacer--sm)' }}>
-          <Table aria-label="My API keys table">
+          <Table aria-label="My API keys table" className="my-api-keys-table" isExpandable>
           <Thead>
             <Tr>
               <Th
                 style={{
-                  width: 'var(--pf-t--global--spacer--2xl)',
                   paddingLeft: 'var(--pf-t--global--spacer--sm)',
                   paddingRight: 'var(--pf-t--global--spacer--xs)'
                 }}
@@ -408,7 +536,14 @@ const APICredentialsPage = ({
               <Th sort={{ columnIndex: 2, sortBy: sortState, onSort: handleSort }}>Owner</Th>
               <Th sort={{ columnIndex: 3, sortBy: sortState, onSort: handleSort }}>API</Th>
               <Th sort={{ columnIndex: 4, sortBy: sortState, onSort: handleSort }}>Status</Th>
-              <Th dataLabel="Tier" style={TIER_TABLE_COLUMN_STYLE}>
+              <Th
+                dataLabel="Tier"
+                style={{
+                  ...TIER_TABLE_COLUMN_STYLE,
+                  width: '10%',
+                  minWidth: TIER_TABLE_COLUMN_STYLE.minWidth
+                }}
+              >
                 <TierSortableColumnHeader columnIndex={5} sortBy={sortState} onSort={handleSort} />
               </Th>
               <Th sort={{ columnIndex: 6, sortBy: sortState, onSort: handleSort }}>API key</Th>
@@ -422,7 +557,6 @@ const APICredentialsPage = ({
                 <Tr style={expandedRows[row.id] ? { borderBottom: 'none' } : undefined}>
                   <Td
                     style={{
-                      width: 'var(--pf-t--global--spacer--2xl)',
                       paddingLeft: 'var(--pf-t--global--spacer--sm)',
                       paddingRight: 'var(--pf-t--global--spacer--xs)',
                       verticalAlign: 'middle'
@@ -455,7 +589,7 @@ const APICredentialsPage = ({
                       }}
                     />
                   </Td>
-                  <Td style={{ verticalAlign: 'middle' }}>{renderStatus(row.status)}</Td>
+                  <Td style={{ verticalAlign: 'middle' }}>{renderStatusCell(row)}</Td>
                   <Td style={{ verticalAlign: 'middle', ...TIER_TABLE_COLUMN_STYLE }}>
                     <Tooltip content={TIER_TOOLTIPS[row.tier] || `${row.tier} tier`}>
                       <span style={{ display: 'inline-flex', alignItems: 'center' }}>
@@ -494,16 +628,18 @@ const APICredentialsPage = ({
                       )}
                     >
                       <DropdownList>
-                        <DropdownItem
-                          key="edit"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenEdit?.(row);
-                            setActionsOpenRowId(null);
-                          }}
-                        >
-                          Edit
-                        </DropdownItem>
+                        {row.status !== 'Rejected' && (
+                          <DropdownItem
+                            key="edit"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenEdit?.(row);
+                              setActionsOpenRowId(null);
+                            }}
+                          >
+                            Edit
+                          </DropdownItem>
+                        )}
                         <DropdownItem
                           key="delete"
                           isDanger
@@ -525,41 +661,16 @@ const APICredentialsPage = ({
                       colSpan={9}
                       style={{
                         borderTop: 'none',
+                        borderBottom: borderDefaultStyle,
                         paddingTop: 0,
                         paddingBottom: 'var(--pf-t--global--spacer--md)',
                         verticalAlign: 'top',
-                        boxShadow: 'none',
                         ...expandedRowTdPaddingInline
                       }}
                     >
                       <ExpandableRowContent style={expandableRowContentStyleAfterExpandColumn}>
                         <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>Use case</div>
                         <div style={{ color: 'var(--pf-t--global--text--color--subtle)' }}>{row.useCase}</div>
-                        {row.status === 'Rejected' && (
-                          <Alert
-                            variant={AlertVariant.warning}
-                            isInline
-                            title={
-                              <>
-                                <strong>Rejection reason: </strong>
-                                {row.rejectionReason ||
-                                  'No additional details were provided for this rejection.'}
-                              </>
-                            }
-                            component="div"
-                            actionLinks={
-                              <AlertActionLink
-                                href="#"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                }}
-                              >
-                                Request a new API key
-                              </AlertActionLink>
-                            }
-                            style={{ marginTop: 'var(--pf-t--global--spacer--md)' }}
-                          />
-                        )}
                       </ExpandableRowContent>
                     </Td>
                   </Tr>

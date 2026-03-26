@@ -84,9 +84,20 @@ const EditApiKeyModal = ({ credential, isOpen, onClose, onSave }) => {
         <Alert
           variant={AlertVariant.info}
           isInline
-          title="The API key will become pending approval after edition."
-          style={{ marginBottom: 'var(--pf-t--global--spacer--lg)' }}
+          title="The API key will become pending approval after tier updates."
+          style={{ marginBottom: 'var(--pf-t--global--spacer--md)' }}
         />
+        <p
+          style={{
+            marginTop: 0,
+            marginBottom: 'var(--pf-t--global--spacer--lg)',
+            fontWeight: 'var(--pf-t--global--font--weight--body--bold)',
+            color: 'var(--pf-t--global--text--color--regular)',
+            fontSize: 'var(--pf-t--global--font--size--body--default)'
+          }}
+        >
+          API: {api}
+        </p>
         <Form
           id="edit-api-key-form"
           onSubmit={(e) => {
@@ -94,15 +105,6 @@ const EditApiKeyModal = ({ credential, isOpen, onClose, onSave }) => {
             handleSave();
           }}
         >
-          <FormGroup role="group" label="API" fieldId="edit-api-name-readonly">
-            <TextInput
-              id="edit-api-name-readonly"
-              value={api}
-              isReadOnly
-              readOnlyVariant="default"
-              aria-label="API (read only)"
-            />
-          </FormGroup>
           <FormGroup role="group" label="Tier" isRequired fieldId="edit-api-key-tier">
             <div style={{ width: '100%' }}>
               <Select

@@ -73,7 +73,7 @@ export function renderApiKeyField({
       </span>
     );
     return (
-      <Tooltip content="Reveal API key (one-time only)">
+      <Tooltip content="Reveal API key">
         {inner}
       </Tooltip>
     );
