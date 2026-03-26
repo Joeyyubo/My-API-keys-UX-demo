@@ -379,8 +379,8 @@ const APIKeyDetailPage = ({
             </GridItem>
 
             {showUsageExamples && (
-              <GridItem span={12} lg={6}>
-                <Card isFullHeight>
+              <GridItem span={12} lg={6} style={{ alignSelf: 'start' }}>
+                <Card>
                   <CardTitle>
                     <div>
                       <div>Usage examples</div>

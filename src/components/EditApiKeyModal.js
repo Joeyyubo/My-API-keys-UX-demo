@@ -84,7 +84,7 @@ const EditApiKeyModal = ({ credential, isOpen, onClose, onSave }) => {
         <Alert
           variant={AlertVariant.info}
           isInline
-          title="The API key will become pending approval after tier updates."
+          title="The API key will become pending approval after updates."
           style={{ marginBottom: 'var(--pf-t--global--spacer--md)' }}
         />
         <p

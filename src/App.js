@@ -87,6 +87,8 @@ const App = () => {
   /** Inline success on API key details after Request API key from that page (no nav away). */
   const [keyDetailRequestSuccessAlert, setKeyDetailRequestSuccessAlert] = useState(false);
   const requestModalOpenedFromKeyDetailRef = useRef(false);
+  /** True when request modal opened from API catalog → API key detail (rejected); success uses toast + View details → new key. */
+  const requestModalFromCatalogKeyDetailRef = useRef(false);
 
   const editingCredential = editCredentialId ? credentialsList.find((c) => c.id === editCredentialId) : null;
   const deletingCredential = deleteCredentialId ? credentialsList.find((c) => c.id === deleteCredentialId) : null;
@@ -131,14 +133,23 @@ const App = () => {
     setRequestApiKeyOpen(true);
   }, []);
 
-  /** From Rejected API key details: open request modal on current page (no navigation). */
+  /** From Rejected API key details (My API keys): open request modal on current page; inline success alert after submit. */
   const openRequestModalFromKeyDetail = useCallback(() => {
     requestModalOpenedFromKeyDetailRef.current = true;
+    requestModalFromCatalogKeyDetailRef.current = false;
+    openRequestApiKeyModal();
+  }, [openRequestApiKeyModal]);
+
+  /** From Rejected API key details (API catalog → API details → keys tab): same modal; toast + navigate to new key on View details. */
+  const openRequestModalFromCatalogKeyDetail = useCallback(() => {
+    requestModalOpenedFromKeyDetailRef.current = true;
+    requestModalFromCatalogKeyDetailRef.current = true;
     openRequestApiKeyModal();
   }, [openRequestApiKeyModal]);
 
   const closeRequestApiKeyModal = useCallback(() => {
     requestModalOpenedFromKeyDetailRef.current = false;
+    requestModalFromCatalogKeyDetailRef.current = false;
     setRequestApiKeyOpen(false);
   }, []);
 
@@ -165,15 +176,28 @@ const App = () => {
     setEditKeySuccessToast(null);
     setDeleteKeySuccessToast(null);
     const fromKeyDetail = requestModalOpenedFromKeyDetailRef.current;
+    const fromCatalogKeyDetail = requestModalFromCatalogKeyDetailRef.current;
     requestModalOpenedFromKeyDetailRef.current = false;
+    requestModalFromCatalogKeyDetailRef.current = false;
     if (fromKeyDetail) {
-      setRequestKeySuccessToast(null);
-      setKeyDetailRequestSuccessAlert(true);
+      if (fromCatalogKeyDetail) {
+        setKeyDetailRequestSuccessAlert(false);
+        setRequestKeySuccessToast({
+          api: apiName,
+          keyName: createdName,
+          credentialId: id,
+          viewDetailsTarget: 'catalog'
+        });
+      } else {
+        setRequestKeySuccessToast(null);
+        setKeyDetailRequestSuccessAlert(true);
+      }
     } else {
       setRequestKeySuccessToast({
         api: apiName,
         keyName: createdName,
-        credentialId: id
+        credentialId: id,
+        viewDetailsTarget: 'my-keys'
       });
     }
   };
@@ -184,10 +208,18 @@ const App = () => {
     if (!requestKeySuccessToast?.credentialId) return;
     const id = requestKeySuccessToast.credentialId;
     const row = credentialsList.find((c) => c.id === id);
-    setActiveItem('api-access');
-    setSelectedApiDetails(null);
+    const target = requestKeySuccessToast.viewDetailsTarget;
     setRequestKeySuccessToast(null);
-    if (row) setSelectedApiKey(row);
+    if (!row) return;
+    if (target === 'catalog') {
+      setActiveItem('internal-portals');
+      setSelectedApiDetails(row.api);
+      setSelectedApiKey(row);
+    } else {
+      setActiveItem('api-access');
+      setSelectedApiDetails(null);
+      setSelectedApiKey(row);
+    }
   }, [requestKeySuccessToast, credentialsList]);
 
   const dismissEditKeyToast = useCallback(() => setEditKeySuccessToast(null), []);
@@ -533,7 +565,7 @@ const App = () => {
                 onOpenRevealModal={setRevealModalRowId}
                 onOpenEdit={(row) => setEditCredentialId(row.id)}
                 onOpenDelete={(row) => setDeleteCredentialId(row.id)}
-                onRequestNewApiKey={openRequestModalFromKeyDetail}
+                onRequestNewApiKey={openRequestModalFromCatalogKeyDetail}
                 requestSubmitSuccessAlert={keyDetailRequestSuccessAlert}
                 onDismissRequestSubmitSuccessAlert={dismissKeyDetailRequestSuccessAlert}
               />
@@ -613,7 +645,7 @@ const App = () => {
   );
 
   return (
-    <Page masthead={masthead} sidebar={sidebar}>
+    <Page masthead={masthead} sidebar={sidebar} isContentFilled>
       {renderContent()}
       {showRequestKeySuccessToast && requestKeySuccessToast && (
         <RequestApiKeySuccessToast
