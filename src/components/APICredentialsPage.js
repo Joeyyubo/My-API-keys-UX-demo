@@ -511,7 +511,8 @@ const APICredentialsPage = ({
               </ToolbarFilter>
               <ToolbarItem>
                 <SearchInput
-                  placeholder="Find by API or API key name"
+                  placeholder="Find by API or name"
+                  aria-label="Find by API or name"
                   value={searchValue}
                   onChange={(_, value) => setSearchValue(value)}
                   onClear={() => setSearchValue('')}

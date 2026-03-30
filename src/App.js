@@ -89,6 +89,8 @@ const App = () => {
   const requestModalOpenedFromKeyDetailRef = useRef(false);
   /** True when request modal opened from API catalog → API key detail (rejected); success uses toast + View details → new key. */
   const requestModalFromCatalogKeyDetailRef = useRef(false);
+  /** True when opened from API catalog → API product details (keys tab), not key detail; View details stays in catalog. */
+  const requestModalFromCatalogApiDetailsRef = useRef(false);
 
   const editingCredential = editCredentialId ? credentialsList.find((c) => c.id === editCredentialId) : null;
   const deletingCredential = deleteCredentialId ? credentialsList.find((c) => c.id === deleteCredentialId) : null;
@@ -137,6 +139,7 @@ const App = () => {
   const openRequestModalFromKeyDetail = useCallback(() => {
     requestModalOpenedFromKeyDetailRef.current = true;
     requestModalFromCatalogKeyDetailRef.current = false;
+    requestModalFromCatalogApiDetailsRef.current = false;
     openRequestApiKeyModal();
   }, [openRequestApiKeyModal]);
 
@@ -144,12 +147,22 @@ const App = () => {
   const openRequestModalFromCatalogKeyDetail = useCallback(() => {
     requestModalOpenedFromKeyDetailRef.current = true;
     requestModalFromCatalogKeyDetailRef.current = true;
+    requestModalFromCatalogApiDetailsRef.current = false;
+    openRequestApiKeyModal();
+  }, [openRequestApiKeyModal]);
+
+  /** From API catalog product details page (API keys tab / Request API key); View details opens new key under same API. */
+  const openRequestModalFromCatalogApiDetails = useCallback(() => {
+    requestModalOpenedFromKeyDetailRef.current = false;
+    requestModalFromCatalogKeyDetailRef.current = false;
+    requestModalFromCatalogApiDetailsRef.current = true;
     openRequestApiKeyModal();
   }, [openRequestApiKeyModal]);
 
   const closeRequestApiKeyModal = useCallback(() => {
     requestModalOpenedFromKeyDetailRef.current = false;
     requestModalFromCatalogKeyDetailRef.current = false;
+    requestModalFromCatalogApiDetailsRef.current = false;
     setRequestApiKeyOpen(false);
   }, []);
 
@@ -177,8 +190,10 @@ const App = () => {
     setDeleteKeySuccessToast(null);
     const fromKeyDetail = requestModalOpenedFromKeyDetailRef.current;
     const fromCatalogKeyDetail = requestModalFromCatalogKeyDetailRef.current;
+    const fromCatalogApiDetails = requestModalFromCatalogApiDetailsRef.current;
     requestModalOpenedFromKeyDetailRef.current = false;
     requestModalFromCatalogKeyDetailRef.current = false;
+    requestModalFromCatalogApiDetailsRef.current = false;
     if (fromKeyDetail) {
       if (fromCatalogKeyDetail) {
         setKeyDetailRequestSuccessAlert(false);
@@ -192,6 +207,14 @@ const App = () => {
         setRequestKeySuccessToast(null);
         setKeyDetailRequestSuccessAlert(true);
       }
+    } else if (fromCatalogApiDetails) {
+      setKeyDetailRequestSuccessAlert(false);
+      setRequestKeySuccessToast({
+        api: apiName,
+        keyName: createdName,
+        credentialId: id,
+        viewDetailsTarget: 'catalog'
+      });
     } else {
       setRequestKeySuccessToast({
         api: apiName,
@@ -211,7 +234,17 @@ const App = () => {
     const target = requestKeySuccessToast.viewDetailsTarget;
     setRequestKeySuccessToast(null);
     if (!row) return;
-    if (target === 'catalog') {
+    const openKeyInCatalog =
+      target === 'catalog' ||
+      (target !== 'my-keys' &&
+        activeItem === 'internal-portals' &&
+        selectedApiDetails &&
+        row.api === selectedApiDetails);
+    if (target === 'my-keys') {
+      setActiveItem('api-access');
+      setSelectedApiDetails(null);
+      setSelectedApiKey(row);
+    } else if (openKeyInCatalog) {
       setActiveItem('internal-portals');
       setSelectedApiDetails(row.api);
       setSelectedApiKey(row);
@@ -220,7 +253,7 @@ const App = () => {
       setSelectedApiDetails(null);
       setSelectedApiKey(row);
     }
-  }, [requestKeySuccessToast, credentialsList]);
+  }, [requestKeySuccessToast, credentialsList, activeItem, selectedApiDetails]);
 
   const dismissEditKeyToast = useCallback(() => setEditKeySuccessToast(null), []);
 
@@ -579,7 +612,7 @@ const App = () => {
                 setResumeApiDetailsKeysTab(false);
               }}
               breadcrumbParent="APIs"
-              onRequestApiKey={openRequestApiKeyModal}
+              onRequestApiKey={openRequestModalFromCatalogApiDetails}
               apiKeysRows={credentialsList.filter((c) => c.api === selectedApiDetails)}
               onOpenEdit={(row) => setEditCredentialId(row.id)}
               onOpenDelete={(row) => setDeleteCredentialId(row.id)}
